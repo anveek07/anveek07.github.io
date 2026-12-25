@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Our Little Universe 🌸</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:Georgia,serif;color:#75465a}
+body,#win{background:linear-gradient(#f7b9cf,#fdd9e3 55%,#fff0ea)}
+.cloud{position:absolute;width:260px;height:80px;border-radius:80px;background:#fff;opacity:.75;filter:blur(7px);animation:drift 40s ease-in-out infinite alternate}
+.cloud:before,.cloud:after{content:"";position:absolute;border-radius:50%;background:#fff;width:120px;height:120px;top:-55px;left:40px}
+.cloud:after{width:90px;height:90px;top:-30px;left:130px}
+@keyframes drift{to{transform:translateX(120px)}}
+.hill{position:fixed;bottom:-32vh;width:80vw;height:48vh;border-radius:50%;background:#cfdcb6}
+canvas{position:fixed;inset:0;z-index:1}
+.p{position:fixed;top:-20px;width:11px;height:8px;border-radius:80% 0;background:#f48fb1;z-index:2;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(90px,110vh) rotate(500deg)}}
+#panel{position:fixed;right:8vw;top:50%;translate:0 -50%;z-index:3;width:min(380px,90vw);padding:38px 30px;text-align:center;border-radius:28px;background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px solid #fff;box-shadow:0 20px 60px rgba(190,90,130,.25)}
+h1{margin:0 0 8px;font-size:30px;font-style:italic}
+#row{position:relative;margin:24px 0 14px}
+input{width:100%;padding:13px 46px;text-align:center;font-size:16px;border:1px solid #e9a9bd;border-radius:30px;outline:none;background:#fff}
+#eye{position:absolute;right:8px;top:7px;border:0;background:none;font-size:18px;cursor:pointer}
+#go{border:0;border-radius:30px;padding:12px 40px;font:16px Georgia;color:#fff;background:#d97891;cursor:pointer}
+#err{min-height:22px;margin:14px 0 0;font-weight:bold;color:#b83b5e}
+.shake{animation:shake .45s}@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+#note{position:fixed;left:2vw;bottom:2vh;width:46vw;text-align:center;z-index:3;white-space:pre-wrap;font-size:14px}
+#win{position:fixed;inset:0;z-index:9;display:grid;place-items:center;overflow:hidden;opacity:0;visibility:hidden;transition:.9s}
+#win.on{opacity:1;visibility:visible}#win.out{opacity:0}
+#win h2{position:relative;font-size:clamp(32px,6vw,80px);font-style:italic;text-align:center;padding:20px;text-shadow:0 0 30px #fff,0 0 12px #fff}
+@media(max-width:760px){#panel{right:5vw;top:auto;bottom:3vh;translate:0;padding:20px}#note{top:1vh;bottom:auto;width:96vw}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.0.0/lib/three-vrm.module.js"}}</script>
+</head><body>
+<div class="cloud" style="top:14%;left:5%"></div><div class="cloud" style="top:30%;left:45%;animation-duration:55s;scale:.7"></div><div class="cloud" style="top:10%;left:72%"></div>
+<div class="hill" style="left:-20vw"></div><div class="hill" style="right:-25vw;background:#dde5c4"></div>
+<div id="note">Bringing us here… 🌸</div>
+<main id="panel"><h1>Our Little Universe</h1><p>Enter passcode to continue.</p>
+<form id="f" autocomplete="off"><div id="row"><input id="pw" type="password" aria-label="Passcode" autofocus><button type="button" id="eye" aria-label="Show or hide passcode">👁️</button></div><button id="go">Enter</button></form><p id="err" role="alert"></p></main>
+<div id="win"><div class="cloud" style="top:12%;left:4%;scale:1.6"></div><div class="cloud" style="top:20%;right:8%"></div><div class="cloud" style="bottom:8%;left:12%;scale:2"></div><div class="cloud" style="bottom:4%;right:6%;scale:2.2"></div><h2>THAT'S MY BOY &lt;3</h2></div>
+<script>
+const $=i=>document.getElementById(i);
+for(let i=0;i<30;i++){const p=document.createElement('i');p.className='p';p.style.cssText=`left:${Math.random()*100}vw;animation-duration:${7+Math.random()*8}s;animation-delay:-${Math.random()*12}s`;document.body.appendChild(p)}
+$('eye').onclick=()=>{const i=$('pw');i.type=i.type==='password'?'text':'password';$('eye').textContent=i.type==='password'?'👁️':'🙈'};
+let done=false;
+$('f').onsubmit=e=>{e.preventDefault();if(done)return;
+ if($('pw').value.trim().toUpperCase()==='ADVEE'){done=true;$('err').textContent='';$('win').classList.add('on');setTimeout(()=>$('win').classList.add('out'),3000);setTimeout(()=>location.href='index.html',3900)}
+ else{$('err').textContent='SRSLY ADII!?? TRY AGAIN!!!';const r=$('row');r.classList.remove('shake');void r.offsetWidth;r.classList.add('shake');$('pw').select()}};
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
+const note=document.getElementById('note'),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),Q=()=>new THREE.Quaternion();
+try{
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.appendChild(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,50);
+S.add(new THREE.HemisphereLight(0xfff0f3,0xd59bb0,1.7));const sun=new THREE.DirectionalLight(0xffe0d0,1.6);sun.position.set(-2,3,3);S.add(sun);
+function fit(){const W=innerWidth,H=innerHeight,wide=W>760;R.setSize(W,H);cam.aspect=W/H;cam.position.set(0,1.3,wide?Math.max(2.8,4.6/cam.aspect):4.8);cam.lookAt(0,wide?1.17:.85,0);cam.setViewOffset(W,H,wide?W*.22:0,0,W,H)}
+fit();addEventListener('resize',fit);
+const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));
+async function load(file,x){const v=(await loader.loadAsync(file)).userData.vrm;VRMUtils.rotateVRM0(v);v.scene.traverse(o=>o.frustumCulled=false);
+ const g=new THREE.Group();g.add(v.scene);g.position.x=x;S.add(g);v.g=g;v.B=n=>v.humanoid.getNormalizedBoneNode(n);return v}
+const[anv,adi]=await Promise.all([load('assets/anvee1.vrm',-.2),load('assets/aditya1.vrm',.2)]);
+const at=(v,n)=>v.B(n).getWorldPosition(V());
+/* rotate a bone around world axes, so it works on any VRM */
+function turn(v,n,x,y,z){const b=v.B(n);b.quaternion.identity();b.updateWorldMatrix(true,false);const p=b.parent.getWorldQuaternion(Q());b.quaternion.copy(p.clone().invert().multiply(Q().setFromEuler(new THREE.Euler(x,y,z))).multiply(p))}
+function ik(v,nm,tg,pole){const U=v.B(nm+'UpperArm'),L=v.B(nm+'LowerArm'),H=v.B(nm+'Hand'),l1=L.position.length(),l2=H.position.length();U.quaternion.identity();L.quaternion.identity();U.updateWorldMatrix(true,true);
+ const s=U.getWorldPosition(V()),pq=U.parent.getWorldQuaternion(Q()),t=tg.clone().sub(s),d=Math.min((l1+l2)*.985,Math.max(Math.abs(l1-l2)+.02,t.length()));t.normalize();
+ const p=pole.clone().sub(s);p.addScaledVector(t,-p.dot(t)).normalize();const c=Math.max(-1,Math.min(1,(l1*l1+d*d-l2*l2)/(2*l1*d))),u=t.clone().multiplyScalar(c).addScaledVector(p,Math.sqrt(1-c*c)),E=s.clone().addScaledVector(u,l1),ld=s.clone().addScaledVector(t,d).sub(E).normalize();
+ const qu=Q().setFromUnitVectors(L.position.clone().normalize().applyQuaternion(pq),u).multiply(pq);U.quaternion.copy(pq.clone().invert().multiply(qu));
+ const ql=Q().setFromUnitVectors(H.position.clone().normalize().applyQuaternion(qu),ld);L.quaternion.copy(qu.clone().invert().multiply(ql).multiply(qu))}
+const arm=(v,nm,tg,out)=>ik(v,nm,tg,at(v,nm+'UpperArm').add(V(out,-.6,-.15)));
+const face=(v,happy,blink,shy)=>{const e=v.expressionManager;if(!e)return;e.setValue('happy',happy);e.setValue('blink',blink);e.setValue('relaxed',shy*.4);e.setValue('blush',shy);e.setValue('Blush',shy)};
+const clock=new THREE.Clock();let t=0;note.textContent='';
+anv.g.position.x=-.31;adi.g.position.x=.31;anv.g.rotation.y=.12;adi.g.rotation.y=-.12;
+const win=(c,a,b)=>THREE.MathUtils.smoothstep(c,a,a+.5)*(1-THREE.MathUtils.smoothstep(c,b,b+.35));
+R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);t+=dt;const c=t%12,br=Math.sin(t*1.5);
+ /* she peeks, he looks, she hides; he peeks; then their eyes meet */
+ const meet=win(c,7.5,10.2),her=Math.max(win(c,1,3),meet),his=Math.max(win(c,2.5,3.8),win(c,4.8,6.6),meet);
+ const hide=win(c,3.1,4.6),shyHim=win(c,6.7,7.4),after=win(c,10.4,11.4),shy=Math.max(hide,after,meet*.7);
+ turn(anv,'spine',br*.012,0,-.02);turn(anv,'neck',0,her*.2-hide*.1,-her*.04);
+ turn(anv,'head',.06+hide*.18+after*.2,her*.42-hide*.25-after*.2,-her*.08+br*.012);
+ turn(adi,'spine',br*.01,0,.015);turn(adi,'neck',0,-his*.2+shyHim*.1,his*.03);
+ turn(adi,'head',.04+his*.08+after*.14,-his*.42+shyHim*.25+after*.2,his*.06);
+ anv.g.updateMatrixWorld(true);adi.g.updateMatrixWorld(true);
+ /* holding hands between them, gently swinging */
+ const hands=V(Math.sin(t*1.1)*.012,at(anv,'hips').y+.02,.08+Math.sin(t*1.1)*.025);
+ arm(anv,'left',hands.clone().add(V(-.015,0,0)),-.1);arm(adi,'right',hands.clone().add(V(.015,0,0)),.1);
+ arm(anv,'right',at(anv,'rightUpperArm').add(V(-.08,-.6,.03)),-.5);arm(adi,'left',at(adi,'leftUpperArm').add(V(.08,-.6,.03)),.5);
+ face(anv,.45+meet*.4+shy*.2,(t%4.3)<.13?1:hide*.55,shy);face(adi,.35+meet*.45+his*.15,((t+1.9)%3.7)<.13?1:0,shy*.6);
+ anv.update(dt);adi.update(dt);R.render(S,cam)});
+}catch(e){note.textContent='Characters could not load: '+(e?.message||e)}
+</script></body></html>

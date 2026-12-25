@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Our Little Universe 🌸 — Stage 1</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2a2433;font-family:Arial,sans-serif}
+#hud{position:fixed;left:18px;top:18px;padding:14px 18px;color:#fff;background:rgba(35,30,42,.65);border-radius:14px;font-size:13px;line-height:1.7;z-index:5;max-width:290px}#hud b{font-size:17px}
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(40,30,40,.6);padding:11px 22px;border-radius:28px;font-size:14px;z-index:5;text-align:center;max-width:80vw;transition:opacity .5s}
+#msg{position:fixed;inset:0;display:grid;place-items:center;background:#2a2433;color:#fff;font-size:18px;z-index:20;text-align:center;padding:30px;white-space:pre-wrap}
+#arrow{position:fixed;top:16px;left:50%;transform:translateX(-50%);text-align:center;color:#fff;z-index:5;text-shadow:0 1px 6px #000;display:none}#arrow i{display:block;font-style:normal;font-size:34px;line-height:1;color:#ffd96a}
+#dist{font-size:13px;background:rgba(35,30,42,.7);padding:3px 12px;border-radius:12px}
+#prompt{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(40,30,40,.75);padding:10px 22px;border-radius:24px;z-index:5;display:none;text-align:center;font-size:15px}
+#bar{width:200px;height:8px;background:rgba(255,255,255,.25);border-radius:4px;margin:8px auto 0;overflow:hidden;display:none}#bar div{height:100%;width:0;background:#ffcf5a}
+#count{position:fixed;top:32%;left:50%;transform:translate(-50%,-50%);font-size:100px;font-weight:bold;color:#ffd96a;text-shadow:0 0 30px #ff9a2a,0 2px 8px #000;z-index:6;display:none;text-align:center;pointer-events:none}#count small{display:block;font-size:24px;color:#fff;letter-spacing:4px}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:8}
+#vig{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 60%,rgba(40,20,10,.35) 100%);pointer-events:none;z-index:3}
+#reward{position:fixed;inset:0;display:none;place-items:center;background:rgba(20,14,28,.72);z-index:9}
+#card{
+  width:min(820px,92vw);
+  max-height:88vh;
+  overflow-y:auto;
+  box-sizing:border-box;
+  background-color:#f6e7e8;
+  /* The HTML is Our_Anniversary_Game/index.html, so this resolves to
+     Our_Anniversary_Game/assets/couple-photo.webp. */
+  background-image:
+    linear-gradient(rgba(255,248,240,.18),rgba(255,248,240,.24)),
+    url('./assets/couple-photo.webp');
+  background-position:center center;
+  background-size:cover;
+  background-repeat:no-repeat;
+  border:1px solid rgba(255,255,255,.65);
+  border-radius:22px;
+  padding:clamp(20px,4vw,36px);
+  text-align:left;
+  color:#49333d;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+  scrollbar-width:thin;
+  scrollbar-color:#c58b9c rgba(255,255,255,.35);
+}
+#card h2{
+  text-align:center;
+  margin:0 0 22px;
+  font-family:Georgia,serif;
+  font-size:clamp(24px,3vw,30px);
+  color:#75465a;
+}
+#card p{
+  white-space:pre-line;
+  line-height:1.85;
+  font-family:Georgia,serif;
+  font-size:15px;
+  margin:0 0 24px;
+  color:#49333d;
+}
+#card img{display:none}
+#card button{
+  display:inline-block;
+  border:0;
+  border-radius:22px;
+  padding:11px 23px;
+  margin:5px;
+  font-size:14px;
+  cursor:pointer;
+  background:#d97891;
+  color:#fff;
+}
+#card button.alt{background:#80658d}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.0.0/lib/three-vrm.module.js"}}</script>
+</head><body>
+<div id="msg">Preparing our little universe 🌸
+(loading characters, this can take a few seconds)</div>
+<div id="hud"><b>Our Little Universe 🌸</b><br><span id="lives"></span><br>WASD move · SPACE jump · SHIFT sprint<br>Drag mouse: camera · Scroll: zoom · E: interact<br><span id="goal"></span></div>
+<div id="vig"></div><div id="arrow"><i id="ai">▲</i><span id="dist"></span></div>
+<div id="prompt"><span id="ptxt"></span><div id="bar"><div></div></div></div>
+<div id="count"></div><div id="flash"></div>
+<div id="reward"><div id="card"><h2 id="rt"></h2><img id="ri" alt=""><p id="rx"></p><button id="rb1">Continue</button><button id="rb2" class="alt">Next stage →</button></div></div>
+<div id="toast">A little world made just for us 🌸</div>
+
+
+<script type="module">
+/* Stage 1 boot: dynamic imports let the page display the real loading error instead of hanging silently. */
+window.started = false;
+window.stage1Ready = false;
+const bootMsg = document.getElementById('msg');
+// Letter background is loaded directly by the CSS URL above.
+function showBootError(error) {
+  console.error('Stage 1 failed to start:', error);
+  bootMsg.style.display = 'grid';
+  bootMsg.textContent = 'Stage 1 could not start\n\n' + (error?.message || String(error)) + '\n\nCheck the assets folder and open this page with Live Server.';
+}
+async function bootStage1() {
+  bootMsg.textContent = 'Loading the 3D engine…';
+  const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  bootMsg.textContent = 'Loading 3D model support…';
+  const { GLTFLoader } = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+  const { VRMLoaderPlugin, VRMUtils } = await import('https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.0.0/lib/three-vrm.module.js');
+
+/* ====== EDIT HERE ====== */
+const CHAR={anvee:'assets/anvee1.vrm',aditya:'assets/aditya1.vrm'};
+const REWARD = {
+  title: 'A Letter for You ❤️',
+  text: `To my Adiiii ❤️
+
+Happy one year, love.
+
+I have been thinking about what to write, and honestly, I don't even know where to begin. There are so many things I want to tell u, so many feelings I want u to understand, and so many little things about us that I want to put into words. But u know me. I'm not the best speaker, and I'm definitely not the best at expressing what I feel. Sometimes I have a thousand things going on in my head, but when it comes to saying them out loud, I somehow end up saying so little.
+
+So, I'm writing it all down. And I hope that while reading this, u understand just how much every little thing means to me.
+
+Do u remember how all of this started?
+
+I don't think I'll ever forget 23rd November 2025. That night, we were casually chatting, and u sent me that reel asking about my type. I remembered u telling me once that u had hardly ever proposed to a girl. And while replying to that reel, I described my type and, at the end, wrote something about someone who had the guts to ask me.
+
+And then came 24th November. The day we confessed.
+
+It's funny, isn't it? One little reel, one conversation, one reply, and the very next day, everything changed. Or maybe things had already been changing for a while, and we just hadn't realised it yet.
+
+I still can't tell u exactly when I fell in love with u. There wasn't a particular moment when I suddenly realised it. There was just this chemistry between us. Even we couldn't see it properly, but apparently, the people around us had already noticed it.
+
+Maybe I fell gradually. Maybe I fell at the speed of light. I genuinely don't know.
+
+There's a saying that goes, "I fell in love with u that day, and after that, I don't remember any day when I didn't."
+
+But I think our story is a little different. I just kept falling in love with u. Again and again. The only thing is, I don't know when it actually started.
+
+And then came 29th December 2025.
+
+Our first date. The day u officially asked me to be ur girlfriend. And I think this deserves a whole little chapter of its own.
+
+I remember u had planned the date and were already there when I reached. U welcomed me, we sat down, and then u held both my hands in urs. I remember how warm ur hands felt. And then u told me that u had prepared a really good speech but were fumbling now, so u might as well cut to the chase.
+
+And then u asked me to be ur girlfriend.
+
+And I said yes.
+
+I wonder if u know how much I love remembering that moment. The thought of u preparing a speech, only to get nervous when the actual moment arrived, is something I find so endearing. And the fact that u held both my hands while asking me makes it even more special.
+
+And then there were all those presents on the table. I remember seeing them, and later, when I got home, u told me that they were all from ur first income. U told me u were glad to spend it on me.
+
+Aditya, I don't think I'll ever forget that.
+
+It wasn't simply about the presents. It was the thought behind them. Something u had earned for the first time, and u wanted to spend a part of it on me. I know how special a first income is, and knowing that u wanted to share that happiness with me made it even more meaningful.
+
+And there's one more thing from that day that I don't ever want to forget.
+
+The pact.
+
+U made me sign that letter/pact right there on our first date, marking it as the beginning of our journey. And we decided that someday, when we get married, we'll sign it again.
+
+I don't know if I can properly explain how much I love this idea.
+
+Think about it. We signed something on the day we officially began our journey as a couple, and someday, we intend to come back to that very same pact and sign it again as we begin another chapter of our lives.
+
+I love that there's something tangible from the beginning of our story that we want to carry into our future. Something that belongs to us. Something that started with two people sitting together on their first date, with one of them fumbling through a prepared speech, and the other saying yes.
+
+And someday, I hope we get to look at that same pact, remember that first date, smile at how nervous and excited we were, and sign it again.
+
+I really, really want that.
+
+Coming to the things I love about u, I honestly don't know where to start because I love so many things about u.
+
+I love ur pretty hazel-brown eyes. And yes, I'm saying pretty. I love that bright smile of urs. I love ur fashion sense, how career-oriented u are, and the way u have ur own ambitions and things u want to achieve.
+
+But more than all of that, I love the little things u do.
+
+The way u comfort me. The way u hold my hand. The way u compare our hand sizes. The way u remember my likes and dislikes, my preferences, and even random things I tell u. U remember so much about me, sometimes things I don't even remember telling u.
+
+And I notice it.
+
+I notice how u check on me every few hours, even when you're busy. I notice how u make time for us despite having a packed schedule. Especially when I'm in town, no matter what u have going on, u show up. U plan things for us. U make time for me.
+
+And I hope u know how much I appreciate that.
+
+I love the way u make me feel cared for without necessarily having to make a big deal out of it. I love that I can be having a completely ordinary day and still find little reminders of how much thought u put into me.
+
+And then there's ur affection.
+
+I don't know how to explain this without sounding repetitive, but I love ur warmth. I love ur hugs. I love the way u hold me. There is an ease I feel in ur arms that I don't feel anywhere else. I don't think I could ever properly explain that feeling, but I know that I love it.
+
+Remember when I surprised u after coming to our hometown? That is the one moment from this year I would choose to relive.
+
+Not even just the surprise itself, but that hug. Our first cozy hug. The way we kept hugging each other throughout the time we had together.
+
+If I could go back and experience one moment again, it would be that. I would happily go back just to experience that hug once more.
+
+And there's something about u that I don't think I tell u enough.
+
+U might show ur rude, arrogant, or angry side to other people, but from what I've seen, with me, u are always so soft-spoken. And I don't know whether it's a little toxic or selfish of me to love that so much, but I do.
+
+I love that softness of urs with me.
+
+I love that even when you're upset with me, u respect me. And this is something I will never forget. I don't take it lightly, Aditya. It means a lot to me that even in moments when things aren't going perfectly, u still respect me.
+
+I hope u never underestimate how much I value that.
+
+And I love who I get to be when I'm with u.
+
+The comfortable me. The silly me. The dramatic me. The crybaby me. The chatterbox who can go on and on about absolutely anything.
+
+I love that I can be all these versions of myself around u. I don't always have to be sensible or composed. Sometimes I can be dramatic over the smallest things, sometimes I can cry, sometimes I can talk endlessly, and sometimes I can just be silly for no reason.
+
+And I love that I get to be that person with u.
+
+I know our first year wasn't perfect. There was a phase that was genuinely horrible for me, and I don't want to bring it into this letter. I don't want that period to take away from everything else we've shared. It happened, it was difficult, and I know it was a part of our first year, but today I want to focus on us, on our memories, and on everything that makes me happy to call u mine.
+
+There's also something I wish I could make u understand completely.
+
+I love u. And I know I don't always express it well.
+
+I might not always say the right things. I might struggle to explain how much I miss u or how much I appreciate something u've done. Sometimes I may not even know how to put my feelings into words.
+
+But please don't ever think that just because I don't say something, I don't feel it.
+
+U are on my mind all the time. Random things remind me of u. Sometimes I think about something u said, sometimes I remember a little moment between us, and sometimes I just find myself thinking about u for absolutely no reason.
+
+And I also love the way u love me.
+
+I love being loved by u. I love the way u remember things, the way u make time, the way u show up, the way u comfort me, the way u hold me, and all the little things that u probably don't even realise I notice.
+
+I hope u feel loved by me too. Even when I'm not able to express it properly. Even when my words fall short of what I actually feel.
+
+I don't want us to just look at this as one year of being together. I want us to look at it as the beginning of everything we are going to build.
+
+When I imagine our future, I picture both of us being super successful. I want us to grow, individually and together. I want to see u achieve all the things u dream about, and I want u to see me achieve mine.
+
+I want us to work hard, build our careers, accomplish our goals, and create a successful future with each other by our side.
+
+I want us to build our empire together.
+
+I don't just want us to dream about it. I want us to actually work for it. I want us to be proud of the people we become and the things we achieve. I want to celebrate ur wins, have u celebrate mine, and watch us grow into everything we've always wanted to be.
+
+And somewhere in between all those ambitions, I want us to keep being us.
+
+I want the hand-holding, the hand-size comparisons, the hugs, the random conversations, the little plans, and all the silly moments. I want us to keep making time for each other even when life gets busy. I want us to never become too occupied with building our future that we forget to enjoy the little moments along the way.
+
+And yes, I want that pact to come out again someday.
+
+I want us to sign it again on our wedding day, just like we did on our first date. I want to remember the boy who held both my hands, fumbled through his speech, asked me to be his girlfriend, and gave me presents from his first income.
+
+And I want to remember the girl who sat across from him and said yes.
+
+I think that would be one of the sweetest full-circle moments of our lives.
+
+Aditya, thank u.
+
+Thank u for the little gestures. Thank u for remembering things about me. Thank u for checking on me. Thank u for making time for me even when you're busy. Thank u for showing up, for planning things for us, for holding my hand, and for making me feel so comfortable in ur arms.
+
+Thank u for respecting me, even when you're upset.
+
+Thank u for giving me memories that I already know I'll want to revisit years from now.
+
+And thank u for being someone with whom I can be comfortable, silly, dramatic, emotional, and endlessly talkative.
+
+I don't know whether I've managed to express even half of what I wanted to say. Probably not. But I hope u understand the feeling behind all of it.
+
+From a reel on 23rd November, to our confession on 24th November, to our first date on 29th December, to that little pact we signed together… look at our story.
+
+One year of us.
+
+And if I had to go back to that conversation, knowing everything I know today, I'd still want to see where that one little reply would take us.
+
+I'd still want that first date. I'd still want that warm hug. I'd still want to say yes.
+
+Happy first anniversary, my love.
+
+Here's to both of us becoming everything we've dreamed of, to building our empire, to all the hugs still waiting for us, and to the day we get to sign that pact again.
+
+I love u, Aditya. More than I manage to say, more than I manage to show, and probably more than this entire letter can explain.
+
+Yours,
+
+Anvee ❤️`,
+  image: ''
+};
+const FUSE=10,SAFE=13;
+const STONE_BREAK_TIME=7.0;   // Seconds before a stepped-on stone disappears
+const STONE_RESPAWN_TIME=2.5; // Seconds before a disappeared stone comes back
+/* ======================= */
+const $=id=>document.getElementById(id),msg=$('msg');
+const fail=e=>{msg.style.display='grid';msg.textContent='Something went wrong:\n\n'+(e&&e.message||e)+'\n\nPress F12, open Console, and send me what it says.';console.error(e)};
+addEventListener('error',e=>fail(e.error||e.message));addEventListener('unhandledrejection',e=>fail(e.reason));
+let toastT;const toast=t=>{$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.opacity=0,4500)};
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* renderer, sky, light */
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.75));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,900);S.fog=new THREE.FogExp2(0xf0c7a0,.0075);
+const SUN=V3(-45,34,-12);
+const sky=new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sd:{value:SUN.clone().normalize()}},
+vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:'varying vec3 p;uniform vec3 sd;void main(){float h=clamp(p.y,0.,1.);vec3 c=mix(vec3(.96,.74,.55),vec3(.30,.50,.80),pow(h,.45));float s=max(dot(p,sd),0.);c+=vec3(1.,.7,.4)*pow(s,18.)*.55+vec3(1.,.92,.75)*pow(s,700.);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));S.add(sky);
+S.add(new THREE.HemisphereLight(0xffe3c4,0x56684a,1.15));
+const sun=new THREE.DirectionalLight(0xffcf9a,2.8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:170});sun.shadow.bias=-.0004;sun.shadow.normalBias=.04;S.add(sun,sun.target);
+const glow=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.4,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+for(let i=0;i<70;i++){const a=rnd()*6.28,r=150+rnd()*330,c=new THREE.Color().setHSL(.05+rnd()*.08,.6,.82+rnd()*.12),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:c,transparent:true,opacity:.35+rnd()*.3,depthWrite:false,fog:false}));sp.scale.set(90+rnd()*130,22+rnd()*26,1);sp.position.set(Math.cos(a)*r,70+rnd()*90,Math.sin(a)*r-80);S.add(sp)}
+[[-330,0x8e8fb3,70],[-400,0xa89db8,95],[-480,0xc7b0b6,120]].forEach(([z,c,h])=>{const g=new THREE.PlaneGeometry(1500,h,160,1),p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)>0){const x=p.getX(i);p.setY(i,h/2+(Math.sin(x*.012+z)*.5+Math.sin(x*.035+z*2)*.3+Math.sin(x*.1)*.1)*h*.55)}const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,fog:false}));m.position.set(0,h/2-10,z);S.add(m)});
+
+/* textures */
+function cv(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+const speck=(b,h,s,l,n,sw=1,sh=1)=>cv(512,512,x=>{x.fillStyle=b;x.fillRect(0,0,512,512);for(let i=0;i<n;i++){x.fillStyle=`hsla(${h[0]+rnd()*h[1]},${s}%,${l[0]+rnd()*l[1]}%,.35)`;x.fillRect(rnd()*512,rnd()*512,(2+rnd()*5)*sw,(2+rnd()*9)*sh)}});
+const rp=(t,a,b)=>{const c=t.clone();c.needsUpdate=true;c.repeat.set(a,b);return c};
+const grassT=speck('#a3b585',[70,50],25,[48,25],9000),woodT=speck('#8a6a50',[18,14],35,[25,25],9000,.4,3),plasterT=speck('#eadcc4',[30,15],30,[78,12],5000),stoneT=speck('#8b8780',[30,30],8,[40,25],7000);
+const tileT=cv(256,256,x=>{x.fillStyle='#39425a';x.fillRect(0,0,256,256);for(let r=0;r<16;r++)for(let c=0;c<16;c++){x.fillStyle=`hsl(220,${14+rnd()*10}%,${18+rnd()*12}%)`;x.fillRect(c*16+(r%2)*8,r*16,14,14)}});
+const ptex=hs=>cv(128,128,x=>{for(let i=0;i<46;i++){x.fillStyle=`hsl(${hs[0]+rnd()*hs[1]},${60+rnd()*30}%,${hs[2]+rnd()*14}%)`;x.beginPath();x.arc(64+(rnd()-.5)*92,64+(rnd()-.5)*92,7+rnd()*10,0,7);x.fill()}});
+const std=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const sM=new THREE.MeshStandardMaterial({map:rp(stoneT,2,2),roughness:.9}),wM=new THREE.MeshStandardMaterial({map:rp(woodT,2,1),roughness:.9}),red=std(0xa6392f,.7),dk=std(0x2b2523),tileM=new THREE.MeshStandardMaterial({map:tileT,roughness:.6,side:THREE.DoubleSide}),shoji=new THREE.MeshStandardMaterial({color:0xffe0a8,emissive:0xffb060,emissiveIntensity:.8});
+const bxm=(g,a,b,c,m,x,y,z,ry=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(a,b,c),m);o.position.set(x,y,z);o.rotation.y=ry;o.castShadow=o.receiveShadow=true;g.add(o);return o};
+const cym=(g,a,b,h,m,x,y,z,s=12)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(a,b,h,s),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+
+/* world shape (pond removed) */
+const rY=z=>z>-58?0:z>-140?9*sm(-58,-140,z):z>-184?9:z>-226?9+15.6*sm(-184,-226,z):24.6;
+const gY=z=>rY(z)-2.4*sm(-54,-64,z)*(1-sm(-132,-142,z))-.35*sm(-138,-146,z)*(1-sm(-182,-188,z))-3*sm(-186,-192,z)*(1-sm(-224,-230,z))-.3*sm(-226,-232,z);
+const nz=(x,z)=>Math.sin(x*.05+1)*.6+Math.sin(z*.06)*.5+Math.sin(x*.13+z*.09)*.2;
+function H(x,z){const ax=Math.abs(x);let y=gY(z)+nz(x,z)*(z>-58?1:.5)+(z>-58?5*sm(40,95,ax):18*sm(22,60,ax));
+ let m=1-sm(11,17,Math.abs(z));y=y*(1-m)-2.6*m;m=1-sm(4,7,Math.abs(z+40));return y*(1-m)-1.6*m}
+const inWater=(x,z,y)=>(Math.abs(z)<15&&y<-.9)||(Math.abs(z+40)<5.5&&y<-1);
+{const g=new THREE.PlaneGeometry(440,560,300,380);g.rotateX(-Math.PI/2);g.translate(0,0,-100);const p=g.attributes.position,col=new Float32Array(p.count*3),c=new THREE.Color(),soil=new THREE.Color(0x7a6650),path=new THREE.Color(0xc2b49a);
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=H(x,z);p.setY(i,y);c.setHSL(.24+Math.sin(x*.07+z*.05)*.03,.38,.36+Math.sin(x*.21)*Math.sin(z*.19)*.05);c.lerp(soil,sm(.1,-1.2,y));if(z>22&&z<84)c.lerp(path,.8*(1-sm(1.4,2.6,Math.abs(x))));c.toArray(col,i*3)}
+ g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:rp(grassT,110,140),vertexColors:true,roughness:1}));m.receiveShadow=true;S.add(m)}
+const rip=cv(256,256,x=>{x.fillStyle='#808080';x.fillRect(0,0,256,256);for(let i=0;i<500;i++){const px=rnd()*256,py=rnd()*256,r=4+rnd()*14,g=x.createRadialGradient(px,py,0,px,py,r),l=rnd()<.5?255:0;g.addColorStop(0,`rgba(${l},${l},${l},.35)`);g.addColorStop(1,`rgba(${l},${l},${l},0)`);x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2)}});rip.repeat.set(50,6);
+const wMat=new THREE.MeshStandardMaterial({color:0x2c8a96,roughness:.1,transparent:true,opacity:.88,bumpMap:rip,bumpScale:3,emissive:0x0b3a44,emissiveIntensity:.6});
+[[460,34,0,-.5,0],[460,14,0,-.45,-40]].forEach(([w,d,x,y,z])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),wMat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);S.add(m)});
+
+/* platforms */
+const PL=[],SW=[];
+function plat(x,z,w,d,top,o={}){const th=o.th||1,m=new THREE.Mesh(new THREE.BoxGeometry(w,th,d),o.wd?wM:sM);m.position.set(x,top-th/2,z);m.castShadow=m.receiveShadow=true;S.add(m);
+ if(o.mv||o.c){const t=new THREE.Mesh(new THREE.BoxGeometry(w+.1,.08,d+.1),o.c?std(0xd8b070):red);t.position.y=th/2;m.add(t)}
+ const p={x,y:top,z,w,d,th,m,cx:x,cz:z,cy:top,dx:0,dz:0,on:true,st:0,t:0,...o};PL.push(p);return p}
+function chain(p,steps){for(const[g,dx,w,d,dt,o]of steps)p=plat(p.cx+dx,p.cz-p.d/2-g-d/2,w,d,p.cy+dt,o||{});return p}
+function gy(x,z,py,prev){let b=-1e9,hit=null;const top=Math.max(py,prev)+.7;for(const p of PL){if(!p.on)continue;if(Math.abs(x-p.x)<p.w/2+.3&&Math.abs(z-p.z)<p.d/2+.3&&p.y<=top&&p.y>b){b=p.y;hit=p}}return[b,hit]}
+const START=[0,4,76];
+// broken bridge
+for(const[z,d]of[[14,6],[5.6,4],[-2.3,3.4],[-9.3,3],[-17.1,3.8]]){plat(0,z,3.2,d,.7,{wd:1});for(const s of[-1,1]){bxm(S,.12,.1,d,red,s*1.5,1.7,z);for(const q of[-1,1])bxm(S,.14,1,.14,red,s*1.5,1.2,z+q*(d/2-.2));cym(S,.2,.22,4,wM,s*1.3,-1.4,z+d/2-.3,8)}}
+plat(2,-26,5,.8,.65,{wd:1});plat(-3,-31,5,.8,.65,{wd:1});
+[[0,-34],[1.3,-38.4],[-1.2,-42.8],[.8,-47.2]].forEach(([x,z])=>plat(x,z,2.4,2.4,.35,{c:1}));
+// rice terraces: up, with movers, crumbling stones, elevator (leads straight to the sun platform)
+let tp=plat(0,-60,12,6,.6,{cp:1});
+tp=chain(tp,[[3.4,2.5,4,4,1],[3.4,-5,4,4,.9,{c:1}],[3.6,2,4,4,.8,{mv:[4,0,0],s:.9}],[3.4,-1,5,5,.8,{cp:1}],[3.2,-2,4,4,.9,{mv:[0,2.4,0],s:.8}],[3.4,3,4,4,.8,{c:1}],[3.6,-3,4,4,.9,{mv:[5,0,0],s:1.1}],[3.4,0,4,4,.8,{c:1}],[3.4,2,4,4,.8],[3.4,-2,12,10,.7,{cp:1,th:3}]]);
+const ISL=tp;
+// hundred steps (aligned directly after the sun platform)
+const stepStartZ=ISL.cz-ISL.d/2-3.4-.8;
+const stepZ=k=>k<10?stepStartZ-1.6*k:stepStartZ-21-1.6*(k-10);
+const stepTop=z=>ISL.cy+.6*Math.min(26,Math.max(0,(z<stepStartZ-17.7?(z-(stepStartZ-19.4))/-1.6+10:(z-stepStartZ)/-1.6+1)));
+for(let k=0;k<10;k++)plat(0,stepZ(k),6,1.6,ISL.cy+.6*(k+1),{th:4});
+const midZ=stepStartZ-17.7,midY=ISL.cy+6;
+plat(0,midZ,10,5,midY,{cp:1,th:5});SW.push({x:0,y:midY,z:midZ,len:8,sp:1.5});
+for(let j=0;j<16;j++)plat(0,stepZ(10+j),6,1.6,midY+.6*(j+1),{th:4});
+const topZ=stepZ(25)-20.8,topY=midY+9.6;
+plat(0,topZ,40,40,topY,{cp:1,th:8});SW.push({x:0,y:topY,z:topZ+8,len:9,sp:-1.3});
+const swM=SW.map(s=>{const g=new THREE.Group();g.position.set(s.x,s.y+.45,s.z);bxm(g,s.len,.45,.45,red,0,0,0);cym(g,.35,.35,.9,dk,0,-.2,0,10);S.add(g);return g});
+
+/* scenery */
+function roofM(w,d,h){const nx=14,oh=.8,W=w/2+oh,D=d/2+oh,pos=[],uv=[],idx=[];for(let i=0;i<=nx;i++){const u=-1+2*i/nx,a=Math.abs(u),y=h*Math.pow(1-a,1.5)+.4*Math.pow(a,5);for(const zz of[-D,D]){pos.push(u*W,y,zz);uv.push(a*3,zz*.4)}}
+ for(let i=0;i<nx;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,tileM);m.castShadow=true;bxm(m,.5,.25,D*2+.2,dk,0,h+.1,0);return m}
+function house(x,z,ry,w,d,two){const g=new THREE.Group(),h=3.1,pl=new THREE.MeshStandardMaterial({map:rp(plasterT,w/3,1),roughness:.95});
+ bxm(g,w+.6,.5,d+.6,sM,0,.25,0);bxm(g,w,h,d,pl,0,.5+h/2,0);
+ for(let i=0;i<=4;i++)bxm(g,.18,h,.2,dk,-w/2+i*w/4,.5+h/2,d/2+.02);bxm(g,w,.2,.2,dk,0,.6,d/2+.02);bxm(g,w,.2,.2,dk,0,.5+h,d/2+.02);
+ for(const s of[-1,1])bxm(g,1.7,1.5,.1,shoji,s*w*.22,1.9,d/2+.06);bxm(g,w+.4,.18,1.4,wM,0,.62,d/2+.8);
+ const r=roofM(w,d,1.9);r.position.y=.5+h;g.add(r);
+ if(two){bxm(g,w*.65,2.5,d*.65,pl,0,.5+h+1.25,0);bxm(g,w*.4,1.2,.1,shoji,0,.5+h+1.4,d*.325+.06);const r2=roofM(w*.65,d*.65,1.5);r2.position.y=.5+h+2.5;g.add(r2)}
+ g.position.set(x,H(x,z)-.1,z);g.rotation.y=ry;S.add(g)}
+function torii(x,y,z,s,ry=0){const g=new THREE.Group();for(const q of[-2.4,2.4])cym(g,.2,.26,4.8,red,q,2.4,0,14);bxm(g,7.2,.3,.7,dk,0,4.95,0);bxm(g,6,.22,.4,red,0,4.3,0);bxm(g,7.6,.14,.9,dk,0,5.2,0);g.scale.setScalar(s);g.position.set(x,y,z);g.rotation.y=ry;S.add(g)}
+function lantern(x,y,z){const g=new THREE.Group(),st=std(0x7b786f);cym(g,.12,.18,1.5,st,0,.75,0,10);bxm(g,.8,.65,.8,new THREE.MeshStandardMaterial({color:0xffc27a,emissive:0xff9a40,emissiveIntensity:1.4}),0,1.65,0);const c=new THREE.Mesh(new THREE.ConeGeometry(.7,.45,4),st);c.rotation.y=Math.PI/4;c.position.y=2.2;c.castShadow=true;g.add(c);g.position.set(x,y,z);S.add(g)}
+[[-14,68,.25,8,6,0],[15,58,-.3,9,6.5,1],[-16,46,.15,7,6,0],[17,38,-.4,10,7,1],[-13,30,0,8,6,0],[15,26,.3,6,5,0]].forEach(a=>house(...a));
+torii(0,H(0,62),62,1.15);for(let z=76;z>24;z-=9){lantern(-3.2,H(-3.2,z),z);lantern(3.2,H(3.2,z),z)}
+// stairs gates and lanterns
+for(let k=0;k<26;k+=4){const z=stepZ(k);torii(0,k<10?ISL.cy+.6*(k+1):midY+.6*(k-9),z,.9+.02*k)}
+for(let z=stepStartZ-1.4;z>stepZ(25);z-=7){const y=stepTop(z)+.1;lantern(-2.7,y,z);lantern(2.7,y,z)}
+// trees: sakura (pink) and maples (autumn)
+const bark=std(0x4a362c,1),cardsP=[],cardsM=[];
+function tree(x,z,s,arr,y0){const y=y0===undefined?H(x,z):y0,g=new THREE.Group();g.position.set(x,y,z);const L=(rnd()-.5)*1.2,tr=new THREE.CatmullRomCurve3([V3(0,0,0),V3(L*.3*s,1.6*s,0),V3(L*.8*s,3*s,.3*s),V3(L*s,4.2*s,.2*s)]);
+ const mk=(c,r)=>{const m=new THREE.Mesh(new THREE.TubeGeometry(c,10,r,7),bark);m.castShadow=true;g.add(m)};mk(tr,.28*s);
+ for(let i=0;i<5;i++){const a=i/5*6.28+rnd(),Ln=(2+rnd()*1.6)*s,b0=tr.getPoint(.55+i*.08),e=b0.clone().add(V3(Math.cos(a)*Ln,(.7+rnd())*s,Math.sin(a)*Ln));mk(new THREE.CatmullRomCurve3([b0,b0.clone().lerp(e,.5).add(V3(0,.35*s,0)),e]),.11*s);for(let j=0;j<40;j++)arr.push([e.x+(rnd()-.5)*3*s+x,e.y+(rnd()-.2)*2*s+y,e.z+(rnd()-.5)*3*s+z,s])}
+ const t=tr.getPoint(1);for(let j=0;j<44;j++)arr.push([t.x+(rnd()-.5)*3*s+x,t.y+rnd()*1.6*s+y,t.z+(rnd()-.5)*3*s+z,s]);S.add(g)}
+[[-8,72],[9,66],[-20,56],[22,50],[-9,40],[10,44],[-8,22],[9,20],[-22,32]].forEach(([x,z])=>tree(x,z,1.1+rnd()*.3,cardsP));
+for(let i=0;i<9;i++)tree((rnd()<.5?-1:1)*(8+rnd()*14),-24-rnd()*30,1+rnd()*.3,cardsP);
+for(let i=0;i<14;i++){const z=-70-rnd()*110,x=(rnd()<.5?-1:1)*(13+rnd()*20);tree(x,z,1+rnd()*.5,cardsM)}
+for(let i=0;i<12;i++){const x=(rnd()<.5?-1:1)*(7+rnd()*6),z=stepStartZ-3-i*3.4;tree(x,z,1,i%2?cardsM:cardsP)}
+for(let i=0;i<10;i++)tree((rnd()<.5?-1:1)*(16+rnd()*14),topZ+6-rnd()*20,1.2,i%2?cardsM:cardsP);
+[[cardsP,ptex([340,14,75])],[cardsM,ptex([8,34,52])]].forEach(([a,t])=>{const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.MeshStandardMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,roughness:1}),a.length),o=new THREE.Object3D();a.forEach((b,i)=>{o.position.set(b[0],b[1],b[2]);o.rotation.set(rnd()*6.28,rnd()*6.28,rnd()*6.28);o.scale.setScalar(b[3]*(.8+rnd()*.6));o.updateMatrix();im.setMatrixAt(i,o.matrix)});S.add(im)});
+// bamboo grove
+{const N=260,im=new THREE.InstancedMesh(new THREE.CylinderGeometry(.07,.1,12,6),new THREE.MeshStandardMaterial({color:0x7fa35a,roughness:.7}),N),lf=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.MeshStandardMaterial({map:ptex([85,30,32]),alphaTest:.5,side:THREE.DoubleSide,roughness:1}),N),o=new THREE.Object3D();
+ for(let i=0;i<N;i++){const z=-17-rnd()*42,x=(rnd()<.5?-1:1)*(4+rnd()*16),h=.7+rnd()*.5;o.position.set(x,H(x,z)+6*h,z);o.rotation.set((rnd()-.5)*.08,0,(rnd()-.5)*.08);o.scale.set(1,h,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);o.position.y+=6*h;o.rotation.set(0,rnd()*3,0);o.scale.setScalar(1);o.updateMatrix();lf.setMatrixAt(i,o.matrix)}S.add(im,lf)}
+// grass and wildflowers
+{const g=new THREE.PlaneGeometry(.1,.7,1,3);g.translate(0,.35,0);const p=g.attributes.position,cl=new Float32Array(p.count*3),c=new THREE.Color();for(let i=0;i<p.count;i++){const t=p.getY(i)/.7;p.setX(i,p.getX(i)*(1-t*.9));c.setRGB(.16+t*.4,.3+t*.42,.1+t*.2);c.toArray(cl,i*3)}g.setAttribute('color',new THREE.BufferAttribute(cl,3));
+ const N=18000,im=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),N),o=new THREE.Object3D();let n=0;
+ while(n<N){const x=(rnd()-.5)*110,z=84-rnd()*190,y=H(x,z);if(y<.15||(z>22&&Math.abs(x)<2.6)||(z<stepStartZ&&z>stepZ(25)&&Math.abs(x)<3.4))continue;o.position.set(x,y,z);o.rotation.set((rnd()-.5)*.3,rnd()*6.28,(rnd()-.5)*.3);o.scale.set(1,.7+rnd()*.8,1);o.updateMatrix();im.setMatrixAt(n,o.matrix);im.setColorAt(n,c.setHSL(0,0,.75+rnd()*.25));n++}S.add(im);
+ const fl=new THREE.InstancedMesh(new THREE.CircleGeometry(.16,7),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),1100);n=0;const FC=[0xffffff,0xd9c8ff,0xffc2d4,0xff3a3a];
+ while(n<1100){const x=(rnd()-.5)*100,z=84-rnd()*140,y=H(x,z);if(y<.15||(z>22&&Math.abs(x)<3))continue;o.position.set(x,y+.45,z);o.rotation.set(-1.2,rnd()*6,0);o.scale.setScalar(.8+rnd());o.updateMatrix();fl.setMatrixAt(n,o.matrix);fl.setColorAt(n,c.set(FC[rnd()<.15?3:rnd()*3|0]));n++}S.add(fl)}
+// stone path
+{const im=new THREE.InstancedMesh(new THREE.CylinderGeometry(.6,.66,.1,7),std(0xb7a99b,.95),200),o=new THREE.Object3D();let n=0;for(let z=78;z>-58&&n<200;z-=1.25){if(Math.abs(z)<19)continue;const x=Math.sin(z*.17)*(z<-18?3:.5);o.position.set(x,H(x,z)+.05,z);o.rotation.y=rnd()*3;o.scale.set(1+rnd()*.3,1,.8+rnd()*.3);o.updateMatrix();im.setMatrixAt(n++,o.matrix)}im.count=n;im.receiveShadow=true;S.add(im)}
+
+/* shrine on the hilltop */
+const PED=V3(0,topY,topZ-6);const PTOP=PED.y+.45,ORB_ON=PED.y+3.1;
+{const g=new THREE.Group(),rune=new THREE.MeshStandardMaterial({color:0xffc9d8,emissive:0xff7fa8,emissiveIntensity:1.6});
+ cym(g,4.4,4.8,1.8,sM,PED.x,PTOP-.9,PED.z,32);cym(g,.9,1.1,.5,sM,PED.x,PTOP+.25,PED.z,16);cym(g,.45,.55,1.3,sM,PED.x,PTOP+1.15,PED.z,12);cym(g,.9,.5,.25,sM,PED.x,PTOP+1.9,PED.z,16);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.2,.07,8,48),rune);ring.rotation.x=Math.PI/2;ring.position.set(PED.x,PTOP+.03,PED.z);g.add(ring);
+ for(let i=0;i<6;i++){const a=i/6*6.28;cym(g,.18,.22,2.4,sM,PED.x+Math.cos(a)*4,PTOP+1.2,PED.z+Math.sin(a)*4,8);bxm(g,.3,.3,.3,rune,PED.x+Math.cos(a)*4,PTOP+2.5,PED.z+Math.sin(a)*4)}
+ const hz=PED.z-11;bxm(g,14,.8,8,sM,0,topY+.4,hz);for(const x of[-5.5,-2,2,5.5])for(const z of[-3,3])cym(g,.3,.3,4,red,x,topY+2.8,hz+z,10);bxm(g,11,3.4,5,std(0x2b2523),0,topY+2.6,hz-.3);bxm(g,3,2.8,.12,shoji,0,topY+2.4,hz+2.25);
+ const r=roofM(11,7,2.6);r.position.set(0,topY+4.8,hz);r.scale.setScalar(1.15);g.add(r);S.add(g)}
+const beam=(c,p)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.35,.9,120,16,1,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide}));m.position.set(p.x,p.y+60,p.z);S.add(m);return m};
+const orb=new THREE.Mesh(new THREE.SphereGeometry(.45,24,16),new THREE.MeshStandardMaterial({color:0xffd24a,emissive:0xffa920,emissiveIntensity:2}));
+const OP=V3(0,ISL.cy+1.4,ISL.cz);orb.position.copy(OP);S.add(orb);const ol=new THREE.PointLight(0xffc060,12,14);orb.add(ol);const hl=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:0xffc060,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));hl.scale.set(3.2,3.2,1);orb.add(hl);
+const orbBeam=beam(0xffc34a,OP),pedBeam=beam(0xff9fc0,PED);pedBeam.visible=false;
+const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.7),new THREE.MeshStandardMaterial({color:0xffe08a,emissive:0xffa020,emissiveIntensity:2,roughness:.2}));gem.position.set(PED.x,PED.y+3.3,PED.z);gem.visible=false;S.add(gem);
+const shock=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:0xffe3a0,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));shock.visible=false;S.add(shock);
+const BN=420,bpos=new Float32Array(BN*3),bvel=new Float32Array(BN*3),bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(bpos,3));
+const bpts=new THREE.Points(bg,new THREE.PointsMaterial({size:.6,map:glow,color:0xffd36a,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));bpts.visible=false;bpts.frustumCulled=false;S.add(bpts);
+let bT=-1,flashT=0,shake=0;
+function blast(){bT=0;bpts.visible=true;for(let i=0;i<BN;i++){const a=rnd()*6.28,e=rnd()*1.4,s=6+rnd()*14;bpos[i*3]=PED.x;bpos[i*3+1]=ORB_ON;bpos[i*3+2]=PED.z;bvel[i*3]=Math.cos(a)*Math.cos(e)*s;bvel[i*3+1]=Math.sin(e)*s*1.2+4;bvel[i*3+2]=Math.sin(a)*Math.cos(e)*s}bg.attributes.position.needsUpdate=true;shock.visible=true;shock.position.set(PED.x,ORB_ON,PED.z);flashT=1;shake=1}
+const PN=300,pp=new Float32Array(PN*3);for(let i=0;i<PN*3;i+=3){pp[i]=(rnd()-.5)*60;pp[i+1]=rnd()*14;pp[i+2]=(rnd()-.5)*60}
+const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));S.add(Object.assign(new THREE.Points(pg,new THREE.PointsMaterial({size:.22,map:glow,color:0xffc9d8,transparent:true,depthWrite:false})),{frustumCulled:false}));
+
+/* the couple, holding hands */
+const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));
+async function loadChar(file,x,label){
+ msg.textContent='Loading '+label+'…\n(large VRM models can take a little while)';
+ let g;try{g=await loader.loadAsync(file)}catch(e){throw new Error('Could not load '+file+'. Check that this exact file exists inside your project’s assets folder. Original error: '+(e?.message||e))}
+ const v=g.userData.vrm;if(!v||!v.humanoid)throw new Error(file+' loaded, but it is not a valid humanoid VRM model.');VRMUtils.rotateVRM0(v);v.scene.traverse(o=>{o.frustumCulled=false;if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});v.scene.position.x=x;v._hy=v.humanoid.getNormalizedBoneNode('hips').position.y;return v}
+const anv=await loadChar(CHAR.anvee,-.28,'Anvee'),adi=await loadChar(CHAR.aditya,.28,'Aditya');
+const couple=new THREE.Group();couple.add(anv.scene,adi.scene);S.add(couple);
+{const lh=adi.humanoid.getNormalizedBoneNode('leftHand'),ll=adi.humanoid.getNormalizedBoneNode('leftLowerArm');const band=new THREE.Mesh(new THREE.TorusGeometry(.032,.009,8,20),std(0x111111,.6));band.rotation.y=Math.PI/2;band.position.copy(lh.position).multiplyScalar(.82);ll.add(band)}
+let tm=0;
+function pose(v,t,sp,run,air,f,hold){const G=n=>v.humanoid.getNormalizedBoneNode(n),w=Math.sin(t),a=(.5+.4*run)*sp;
+ G('leftUpperLeg').rotation.x=air?-.6:-w*a;G('rightUpperLeg').rotation.x=air?.25:w*a;G('leftLowerLeg').rotation.x=air?.9:Math.max(0,Math.sin(t+1.6))*a*1.3;G('rightLowerLeg').rotation.x=air?.5:Math.max(0,Math.sin(t+1.6+Math.PI))*a*1.3;
+ const br=Math.sin(tm*1.4+f)*.02;if(hold!=='left')G('leftUpperArm').rotation.set(air?-.4:w*a*.9,0,air?-.7:-1.2+br);if(hold!=='right')G('rightUpperArm').rotation.set(air?-.4:-w*a*.9,0,air?.7:1.2-br);
+ G('spine').rotation.x=.04+.12*run*sp+br*.5;G('head').rotation.y=Math.sin(tm*.6+f)*.08*(1-sp);G('hips').position.y=v._hy+Math.abs(w)*.05*sp*(1+run);
+ const e=v.expressionManager;if(e){e.setValue('happy',.65);e.setValue('blink',((tm+f*3)%4)<.12?1:0)}}
+function ik(v,nm,tg,pole){const G=n=>v.humanoid.getNormalizedBoneNode(nm+n),U=G('UpperArm'),L=G('LowerArm'),H2=G('Hand');
+ const l1=L.position.length(),l2=H2.position.length();U.quaternion.identity();L.quaternion.identity();U.updateWorldMatrix(true,true);
+ const S0=U.getWorldPosition(new THREE.Vector3()),pq=U.parent.getWorldQuaternion(new THREE.Quaternion()),t=tg.clone().sub(S0),d=Math.min((l1+l2)*.985,Math.max(Math.abs(l1-l2)+.02,t.length()));t.normalize();
+ const p=pole.clone().sub(S0);p.addScaledVector(t,-p.dot(t));if(p.lengthSq()<1e-8)p.set(0,-1,0);p.normalize();
+ const c=Math.max(-1,Math.min(1,(l1*l1+d*d-l2*l2)/(2*l1*d))),s=Math.sqrt(1-c*c),u=t.clone().multiplyScalar(c).addScaledVector(p,s),E=S0.clone().addScaledVector(u,l1),ld=S0.clone().addScaledVector(t,d).sub(E).normalize();
+ const qu=new THREE.Quaternion().setFromUnitVectors(L.position.clone().normalize().applyQuaternion(pq),u).multiply(pq);U.quaternion.copy(pq.clone().invert().multiply(qu));
+ const ql=new THREE.Quaternion().setFromUnitVectors(H2.position.clone().normalize().applyQuaternion(qu),ld);L.quaternion.copy(qu.clone().invert().multiply(ql).multiply(qu))}
+
+/* game state */
+let state='find',lives=3,holdT=0,fuseT=0,lastN=-1,cp=START.slice(),vy=0,grounded=true,hd=Math.PI,gYy=0,stand=null;
+const P=couple.position,hearts=()=>$('lives').textContent='Lives: '+'❤️'.repeat(lives)+'🖤'.repeat(3-lives),setGoal=t=>$('goal').textContent=t,dist2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const AREAS=[[60,'The Village 🏮'],[18,'The Broken Bridge 🌉'],[-22,'The Bamboo Grove 🎋'],[-58,'The Rice Terraces ⛰️'],[stepStartZ+4,'The Hundred Steps ⛩️'],[topZ+16,'The Hilltop Shrine ☀️']];let areaI=0;
+hearts();setGoal('Goal: cross the village, the broken bridge and the terraces to find the sun ☀️');
+function place(p){P.set(p[0],p[1],p[2]);vy=0;grounded=true;stand=null;gYy=p[1]}
+function respawn(){place(cp);hd=Math.PI;couple.rotation.y=hd}respawn();P.y=H(0,76)+.05;gYy=P.y;
+function resetStage(){lives=3;hearts();state='find';holdT=0;cp=START.slice();orb.visible=true;orb.scale.setScalar(1);ol.intensity=12;orbBeam.visible=true;pedBeam.visible=false;gem.visible=false;$('count').style.display='none';setGoal('Goal: find the sun ☀️');respawn();P.y=H(0,76)+.05;areaI=0;toast('All lives lost — the stage restarts 🌸')}
+let lastHitAt=-10;
+function loseLife(why){if(clock.getElapsedTime()-lastHitAt<1.15)return;lastHitAt=clock.getElapsedTime();lives--;hearts();if(lives<=0)resetStage();else{toast(why+' Lives left: '+lives);respawn()}}
+function pick(){state='carry';orbBeam.visible=false;pedBeam.visible=true;setGoal('Goal: climb the hundred steps and plant the sun at the hilltop shrine (pink beam)');toast('You have the sun ☀️ — follow the arrow to the shrine!')}
+function plant(){state='fuse';fuseT=FUSE;holdT=0;lastN=-1;setGoal('RUN! Get at least '+SAFE+' m away from the shrine!');$('count').style.display='block';toast('The sun is fusing... run!')}
+function explode(){$('count').style.display='none';blast();if(dist2(P,PED)<SAFE){lives--;hearts();if(lives<=0){resetStage();return}state='carry';orb.visible=true;pedBeam.visible=true;place([0,topY,topZ+14]);setGoal('Too close! Pick the sun up again and plant it');toast('Too close! You lost a life. The sun is back in your hands.')}
+ else{state='reward';orb.visible=false;gem.visible=true;setGoal('Something appeared at the shrine — go and take it!');toast('Boom! Something appeared at the shrine ✨')}}
+function openReward(){
+  state='done';
+  rewardContinued=false;
+  $('rb1').style.display='inline-block';
+  $('rb1').textContent='Continue ❤️';
+
+  $('rt').textContent=REWARD.title;
+  $('rx').textContent=REWARD.text;
+
+  const im=$('ri');
+  im.style.display='none';
+
+  if(REWARD.image){
+    im.onload=()=>im.style.display='inline-block';
+    im.onerror=()=>im.style.display='none';
+    im.src=REWARD.image;
+  }
+
+  $('reward').style.display='grid';
+
+  gem.visible=false;
+  pedBeam.visible=false;
+
+  setGoal('Stage 1 complete! ❤️');
+}
+let rewardContinued=false;
+$('rb1').onclick=()=>{
+  if(!rewardContinued){
+    rewardContinued=true;
+    $('rt').textContent='One memory collected ❤️';
+    $('rx').textContent='But our story has more chapters waiting for us…\n\nTake a moment, then let’s see where our little universe takes us next.';
+    $('rb1').style.display='none';
+    $('card').scrollTop=0;
+  }
+};
+$('rb2').onclick=()=>{location.href='/stage 2/stage2.html'};
+const keys={};let yaw=0,pitch=.3,dist=8,drag=false,px=0,py=0;
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE'&&!e.repeat){if(state==='find'&&dist2(P,orb.position)<4&&Math.abs(P.y-orb.position.y)<4)pick();else if(state==='reward'&&dist2(P,gem.position)<4.5)openReward()}});
+addEventListener('keyup',e=>keys[e.code]=false);R.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY});addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-px)*.005;pitch=Math.max(.05,Math.min(1.1,pitch+(e.clientY-py)*.003));px=e.clientX;py=e.clientY});
+R.domElement.addEventListener('wheel',e=>{dist=Math.max(3.5,Math.min(18,dist+e.deltaY*.006))},{passive:true});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+const clock=new THREE.Clock(),camPos=new THREE.Vector3(),look=new THREE.Vector3();let sp=0,run=0,wt=0;cam.position.set(0,6,90);window.started=true;window.stage1Ready=true;msg.style.display='none';toast('Stage 1 — hold hands and find the sun ☀️');
+
+R.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.04);tm+=dt;rip.offset.set(tm*.02,tm*.014);
+ for(const p of PL){if(p.mv){const s=Math.sin(tm*p.s+(p.ph||0)),nx=p.cx+s*p.mv[0],nz=p.cz+s*p.mv[2];p.dx=nx-p.x;p.dz=nz-p.z;p.x=nx;p.z=nz;p.y=p.cy+s*p.mv[1];p.m.position.set(nx,p.y-p.th/2,nz)}
+  else if(p.c){if(p.st===1){p.t+=dt;p.m.position.x=p.x+Math.sin(tm*50)*.04;if(p.t>STONE_BREAK_TIME){p.st=2;p.t=0;p.on=false;p.m.visible=false}}else if(p.st===2){p.t+=dt;if(p.t>STONE_RESPAWN_TIME){p.st=0;p.on=true;p.m.visible=true;p.m.position.x=p.x}}}}
+ SW.forEach((s,i)=>{swM[i].rotation.y=tm*s.sp});
+ const fw=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),sdw=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),ys=Math.sin(yaw),yc=Math.cos(yaw);
+ let mx=-ys*fw+yc*sdw,mz=-yc*fw-ys*sdw;const L=Math.hypot(mx,mz),mv=L>0,sprint=keys.ShiftLeft||keys.ShiftRight;
+ if(stand&&grounded){P.x+=stand.dx;P.z+=stand.dz}
+ if(mv){mx/=L;mz/=L;const spd=sprint?8.5:4.8;P.x+=mx*spd*dt;P.z+=mz*spd*dt;const ta=Math.atan2(mx,mz);let d=ta-hd;d=Math.atan2(Math.sin(d),Math.cos(d));hd+=d*Math.min(1,dt*12);couple.rotation.y=hd;wt+=dt*spd*1.3}
+ sp+=((mv?1:0)-sp)*Math.min(1,dt*8);run+=((sprint?1:0)-run)*Math.min(1,dt*6);
+ P.x=Math.max(-110,Math.min(110,P.x));P.z=Math.max(-300,Math.min(100,P.z));
+ if(keys.Space&&grounded){vy=7.5;grounded=false}
+ vy-=20*dt;const prevY=P.y;P.y+=vy*dt;const f0=H(P.x,P.z),[b,hit]=gy(P.x,P.z,P.y,prevY),fl=Math.max(f0,b);
+ if(P.y<=fl+(grounded?.35:0)&&vy<=0){P.y=fl;vy=0;grounded=true;gYy=fl;stand=b>f0?hit:null;if(stand){if(stand.cp&&state!=='fuse')cp=[stand.x,stand.y,stand.z];if(stand.c&&stand.st===0)stand.st=1}}else{grounded=false;stand=null}
+ if(grounded&&!stand&&P.z<-57.5&&P.z>topZ+14)loseLife('You slipped off the path!');else if(P.y<gYy-5.5)loseLife('You fell!');else if(inWater(P.x,P.z,P.y))loseLife('Splash!');
+ SW.forEach(s=>{const a=tm*s.sp,ax=Math.cos(a),az=-Math.sin(a),rx=P.x-s.x,rz=P.z-s.z,u=Math.max(-s.len/2,Math.min(s.len/2,rx*ax+rz*az));if(Math.hypot(rx-ax*u,rz-az*u)<.6&&Math.abs(P.y-s.y)<1.2)loseLife('Knocked off by the beam!')});
+ while(areaI<AREAS.length&&P.z<AREAS[areaI][0]){toast(AREAS[areaI][1]);areaI++}
+ const bob=Math.sin(tm*2)*.15;let prompt=null,prog=-1,target=null;
+ if(state==='find'){orb.position.set(OP.x,OP.y+bob,OP.z);target=OP;if(dist2(P,orb.position)<4&&Math.abs(P.y-OP.y)<4)prompt='Press E to pick up the sun ☀️'}
+ else if(state==='carry'){orb.position.set(P.x,P.y+2.9+bob*.6,P.z);orb.scale.setScalar(.7);target=PED;if(dist2(P,PED)<3.8){prompt='Hold E to plant the sun ☀️';if(keys.KeyE){holdT+=dt;if(holdT>=2)plant()}else holdT=Math.max(0,holdT-dt*2);prog=holdT/2}else holdT=0}
+ else if(state==='fuse'){orb.position.set(PED.x,ORB_ON+bob*.5,PED.z);orb.scale.setScalar(1.1+Math.sin(tm*(8+(FUSE-fuseT)*3))*.25);ol.intensity=12+(FUSE-fuseT)*6;fuseT-=dt;const n=Math.max(1,Math.ceil(fuseT));if(n!==lastN){lastN=n;$('count').innerHTML=n+'<small>RUN!</small>'}
+  $('arrow').style.display='block';$('ai').style.transform='rotate(0rad)';$('dist').textContent='Distance from shrine: '+Math.round(dist2(P,PED))+' m (safe at '+SAFE+'+)';if(fuseT<=0){ol.intensity=12;orb.scale.setScalar(1);explode()}}
+ else if(state==='reward'){target=gem.position;gem.position.y=PED.y+3.3+bob;gem.rotation.y=tm*1.5;if(dist2(P,gem.position)<4.5)prompt='Press E to open your reward 🎁'}
+ $('prompt').style.display=prompt?'block':'none';$('ptxt').textContent=prompt||'';$('bar').style.display=prog>=0?'block':'none';if(prog>=0)$('bar').firstChild.style.width=Math.min(100,prog*100)+'%';
+ if(target){const tx=target.x-P.x,tz=target.z-P.z;$('arrow').style.display='block';$('ai').style.transform='rotate('+Math.atan2(tx*yc-tz*ys,-tx*ys-tz*yc)+'rad)';$('dist').textContent=Math.round(Math.hypot(tx,tz))+' m'}else if(state!=='fuse')$('arrow').style.display='none';
+ if(bT>=0){bT+=dt;for(let i=0;i<BN;i++){bvel[i*3+1]-=14*dt;bpos[i*3]+=bvel[i*3]*dt;bpos[i*3+1]+=bvel[i*3+1]*dt;bpos[i*3+2]+=bvel[i*3+2]*dt}bg.attributes.position.needsUpdate=true;bpts.material.opacity=Math.max(0,1-bT/2.5);shock.scale.setScalar(1+bT*16);shock.material.opacity=Math.max(0,.6-bT*.5);if(bT>1.3)shock.visible=false;if(bT>2.6){bpts.visible=false;bT=-1}}
+ if(flashT>0){flashT=Math.max(0,flashT-dt*1.6);$('flash').style.opacity=flashT}if(shake>0)shake=Math.max(0,shake-dt*1.1);
+ orb.rotation.y=tm;
+ const air=!grounded;pose(anv,wt,sp,run,air,0,'left');pose(adi,wt+.35,sp,run,air,1.3,'right');couple.updateMatrixWorld(true);
+ const M=couple.localToWorld(V3(0,1.02+Math.sin(wt*2)*.03*sp,.05)),gq=couple.quaternion;
+ for(const[v,nm,sx]of[[anv,'left',-.01],[adi,'right',.01]]){const sh=v.humanoid.getNormalizedBoneNode(nm+'UpperArm').getWorldPosition(new THREE.Vector3());ik(v,nm,M.clone().add(V3(sx,0,0).applyQuaternion(gq)),sh.add(V3(0,-1,-.4).applyQuaternion(gq)))}
+ anv.update(dt);adi.update(dt);
+ const arr=pg.attributes.position.array;for(let i=0;i<PN*3;i+=3){arr[i+1]-=.6*dt;arr[i]+=Math.sin(tm+i)*.3*dt;if(arr[i+1]<P.y-1){arr[i+1]=P.y+12;arr[i]=P.x+(rnd()-.5)*50;arr[i+2]=P.z+(rnd()-.5)*50}}pg.attributes.position.needsUpdate=true;
+ const h=Math.cos(pitch)*dist;camPos.set(P.x+Math.sin(yaw)*h,P.y+1.4+Math.sin(pitch)*dist,P.z+Math.cos(yaw)*h);camPos.y=Math.max(camPos.y,H(camPos.x,camPos.z)+.7);cam.position.lerp(camPos,Math.min(1,dt*6));
+ look.set(P.x+(rnd()-.5)*shake*1.4,P.y+1.3+(rnd()-.5)*shake*1.4,P.z+(rnd()-.5)*shake*1.4);cam.lookAt(look);sky.position.copy(cam.position);sun.position.copy(P).add(SUN);sun.target.position.copy(P);
+ R.render(S,cam)});
+
+}
+bootStage1().catch(showBootError);
+</script></body></html>

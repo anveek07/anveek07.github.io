@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Our Little Universe 🌸</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#171230;color:#fff;font-family:Georgia,serif}
+.t{position:fixed;left:0;right:0;text-align:center;opacity:0;pointer-events:none;text-shadow:0 0 30px #ff8fb0,0 2px 10px #000}
+#h{top:9%;font-size:8vw;font-style:italic;color:#fff1dc}#s{top:25%;font-size:2.1vw;color:#ffdfe6}
+#msg,#fade{position:fixed;inset:0;display:grid;place-items:center;text-align:center;white-space:pre-wrap;padding:30px}
+#fade{background:#171230;pointer-events:none}#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(15,6,30,.55))}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.0.0/lib/three-vrm.module.js"}}</script>
+</head><body><div id="vig"></div><div id="fade"></div><div class="t" id="h">Happy Anniversary</div><div class="t" id="s">And this is only the beginning of our forever.</div><div id="msg">One last memory 🌸</div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
+const $=i=>document.getElementById(i),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),rnd=Math.random;
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},mix=THREE.MathUtils.lerp;
+const fail=e=>{$('msg').style.display='grid';$('msg').textContent='Something went wrong:\n'+(e?.message||e)+'\n\nCheck the assets folder and use Live Server.'};
+addEventListener('unhandledrejection',e=>fail(e.reason));addEventListener('error',e=>fail(e.message));
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.75));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,900);S.fog=new THREE.FogExp2(0x8a5a86,.012);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+addEventListener('click',()=>document.documentElement.requestFullscreen?.().catch(()=>{}));
+/* evening sky, light */
+S.add(new THREE.Mesh(new THREE.SphereGeometry(500,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,fog:false,depthWrite:false,
+vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:'varying vec3 p;void main(){float h=clamp(p.y,0.,1.);vec3 c=mix(vec3(.95,.52,.42),vec3(.30,.15,.40),smoothstep(0.,.25,h));c=mix(c,vec3(.04,.04,.14),smoothstep(.2,.75,h));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'})));
+S.add(new THREE.HemisphereLight(0xffd0c8,0x3a3560,1.3));
+const sun=new THREE.DirectionalLight(0xffb98a,2.2);sun.position.set(-8,9,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14});sun.shadow.bias=-.0004;S.add(sun);
+const glow=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(.35,'rgba(255,255,255,.6)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+function points(n,size,color,fill,add=true){const a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set(fill(i),i*3);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));
+ const p=new THREE.Points(g,new THREE.PointsMaterial({size,color,map:glow,transparent:true,depthWrite:false,fog:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));p.frustumCulled=false;S.add(p);return p}
+points(700,2.2,0xfff1d8,()=>{const a=rnd()*6.28,e=.15+rnd()*1.3;return[Math.cos(a)*Math.cos(e)*400,Math.sin(e)*400,Math.sin(a)*Math.cos(e)*400]});
+/* garden */
+const std=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,...o});
+const add=(g,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+add(S,new THREE.CircleGeometry(150,64),std(0x3f5a3c),0,0,0).rotation.x=-Math.PI/2;
+add(S,new THREE.PlaneGeometry(26,2.4),std(0xb7a58f),0,.01,0).rotation.x=-Math.PI/2;
+function scatter(geo,mat,n,place){const m=new THREE.InstancedMesh(geo,mat,n),o=new THREE.Object3D(),c=new THREE.Color();for(let i=0;i<n;i++){place(o,c,i);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c)}S.add(m);return m}
+const lawn=()=>{let x,z;do{x=(rnd()-.5)*40;z=9-rnd()*34}while(Math.abs(z)<1.3);return[x,z]};
+const blade=new THREE.ConeGeometry(.025,.3,3);blade.translate(0,.15,0);
+scatter(blade,std(0xffffff),9000,(o,c)=>{const[x,z]=lawn();o.position.set(x,0,z);o.rotation.set(rnd()*.4-.2,rnd()*6,rnd()*.4-.2);o.scale.setScalar(.5+rnd());c.setHSL(.27+rnd()*.06,.4,.24+rnd()*.18)});
+scatter(new THREE.SphereGeometry(.05,7,5),std(0xffffff,{emissive:0x552233}),700,(o,c,i)=>{const[x,z]=lawn();o.position.set(x,.12+rnd()*.15,z);c.set([0xffc2d4,0xffffff,0xd9c8ff,0xff6f8f][i%4])});
+const petal=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');for(let i=0;i<50;i++){x.fillStyle=`hsl(${335+rnd()*20},80%,${68+rnd()*20}%)`;x.beginPath();x.arc(18+rnd()*92,18+rnd()*92,6+rnd()*11,0,7);x.fill()}return new THREE.CanvasTexture(c)})();petal.colorSpace=THREE.SRGBColorSpace;
+const trees=[[-7,-5],[7,-6],[-12,-11],[12,-10],[-4,-16],[5,-18],[-18,-6],[18,-7],[0,-25]],bark=std(0x3d2b27);
+for(const[x,z]of trees)add(S,new THREE.CylinderGeometry(.15,.35,3.4,8),bark,x,1.7,z);
+scatter(new THREE.PlaneGeometry(.8,.8),std(0xffffff,{map:petal,alphaTest:.5,side:THREE.DoubleSide,emissive:0x3a1525}),trees.length*220,(o,c,i)=>{const[x,z]=trees[i/220|0],a=rnd()*6.28,b=Math.acos(2*rnd()-1),r=2.4*Math.cbrt(rnd());o.position.set(x+r*Math.sin(b)*Math.cos(a)*1.2,4.1+r*Math.cos(b)*.7,z+r*Math.sin(b)*Math.sin(a));o.rotation.set(rnd()*6,rnd()*6,rnd()*6);c.set(0xffffff)});
+const stone=std(0x7b786f),lamp=std(0xffc27a,{emissive:0xff9a40,emissiveIntensity:1.6});
+for(const x of[-9,-5.5,-2.5,2.5,5.5,9]){add(S,new THREE.CylinderGeometry(.08,.12,.8,8),stone,x,.4,-1.7);add(S,new THREE.BoxGeometry(.34,.3,.34),lamp,x,.95,-1.7);add(S,new THREE.ConeGeometry(.34,.24,4),stone,x,1.22,-1.7).rotation.y=.785}
+for(const x of[-2.5,2.5]){const l=new THREE.PointLight(0xffa850,5,7);l.position.set(x,1,-1.5);S.add(l)}
+const red=std(0xa6392f),dark=std(0x2b2523);
+for(const x of[-2.4,2.4])add(S,new THREE.CylinderGeometry(.16,.2,4.4,14),red,x,2.2,-7);
+add(S,new THREE.BoxGeometry(6.8,.28,.6),dark,0,4.5,-7);add(S,new THREE.BoxGeometry(5.6,.2,.35),red,0,3.85,-7);
+const flies=points(120,.13,0xffe58a,()=>[(rnd()-.5)*22,.3+rnd()*2.5,4-rnd()*14]);
+const fall=points(260,.11,0xffb7cc,()=>[(rnd()-.5)*20,rnd()*6,5-rnd()*14],false);
+/* fireworks */
+const FW=[...Array(9)].map((_,k)=>{const dir=[...Array(220)].map(()=>V().randomDirection().multiplyScalar(k%2&&rnd()<.5?.6:1));return{dir,off:k*.45,c:V(),n:-1,p:points(220,1,[0xffcf78,0xffe08a,0xffefb8,0xffbf4a][k%4],()=>[0,0,0])}});
+function fireworks(t){for(const f of FW){const a=t-24-f.off;f.p.visible=a>0;if(a<=0)continue;const n=a/3.6|0,q=a%3.6;if(n!==f.n){f.n=n;f.c.set((rnd()-.5)*30,8+rnd()*10,-24-rnd()*12)}
+ const up=q<.8,r=up?0:6*(1-Math.pow(1-(q-.8)/2.8,4)),g=f.p.geometry.attributes.position;
+ f.dir.forEach((d,i)=>g.setXYZ(i,f.c.x+d.x*r,up?mix(1,f.c.y,q/.8)-(i%20)*.04:f.c.y+d.y*r-(q-.8)**2*.35,f.c.z+d.z*r));g.needsUpdate=true;f.p.material.opacity=up?1:Math.max(0,1-(q-.8)/2.6)}}
+/* characters: same models and rig code as Stage 1 */
+const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));
+async function load(file){const v=(await loader.loadAsync(file)).userData.vrm;VRMUtils.rotateVRM0(v);v.scene.traverse(o=>{o.frustumCulled=false;if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ const g=new THREE.Group();g.add(v.scene);S.add(g);v.g=g;v.B=n=>v.humanoid.getNormalizedBoneNode(n);v.hy=v.B('hips').position.y;return v}
+const[anv,adi]=await Promise.all([load('../assets/anvee1.vrm'),load('../assets/aditya1.vrm')]);
+{const lh=adi.B('leftHand'),band=new THREE.Mesh(new THREE.TorusGeometry(.032,.009,8,20),std(0x111111));band.rotation.y=Math.PI/2;band.position.copy(lh.position).multiplyScalar(.82);adi.B('leftLowerArm').add(band)}
+function pose(v,ph,sp,tm,f){const G=v.B,w=Math.sin(ph),a=.9*sp,br=Math.sin(tm*1.4+f)*.02;
+ G('leftUpperLeg').rotation.x=-w*a;G('rightUpperLeg').rotation.x=w*a;G('leftLowerLeg').rotation.x=Math.max(0,Math.sin(ph+1.6))*a*1.3;G('rightLowerLeg').rotation.x=Math.max(0,Math.sin(ph+1.6+Math.PI))*a*1.3;
+ G('leftUpperArm').rotation.set(w*a*.9,0,-1.2+br);G('rightUpperArm').rotation.set(-w*a*.9,0,1.2-br);G('leftLowerArm').rotation.set(0,0,0);G('rightLowerArm').rotation.set(0,0,0);
+ G('spine').rotation.x=.03+.16*sp+br*.5;G('head').rotation.x=0;G('hips').position.y=v.hy+Math.abs(w)*.08*sp}
+function ik(v,nm,tg,pole){const U=v.B(nm+'UpperArm'),L=v.B(nm+'LowerArm'),H=v.B(nm+'Hand'),l1=L.position.length(),l2=H.position.length();U.quaternion.identity();L.quaternion.identity();U.updateWorldMatrix(true,true);
+ const S0=U.getWorldPosition(V()),pq=U.parent.getWorldQuaternion(new THREE.Quaternion()),t=tg.clone().sub(S0),d=Math.min((l1+l2)*.985,Math.max(Math.abs(l1-l2)+.02,t.length()));t.normalize();
+ const p=pole.clone().sub(S0);p.addScaledVector(t,-p.dot(t)).normalize();const c=Math.max(-1,Math.min(1,(l1*l1+d*d-l2*l2)/(2*l1*d))),u=t.clone().multiplyScalar(c).addScaledVector(p,Math.sqrt(1-c*c)),E=S0.clone().addScaledVector(u,l1),ld=S0.clone().addScaledVector(t,d).sub(E).normalize();
+ const qu=new THREE.Quaternion().setFromUnitVectors(L.position.clone().normalize().applyQuaternion(pq),u).multiply(pq);U.quaternion.copy(pq.clone().invert().multiply(qu));
+ const ql=new THREE.Quaternion().setFromUnitVectors(H.position.clone().normalize().applyQuaternion(qu),ld);L.quaternion.copy(qu.clone().invert().multiply(ql).multiply(qu))}
+/* v reaches round o; fx = the way v faces */
+function embrace(v,o,fx,lift,w){if(w<=0)return;const chest=o.B('spine').getWorldPosition(V());
+ for(const[nm,side]of[['left',-fx],['right',fx]]){const U=v.B(nm+'UpperArm'),L=v.B(nm+'LowerArm'),a=U.quaternion.clone(),b=L.quaternion.clone(),sh=U.getWorldPosition(V());
+  ik(v,nm,chest.clone().add(V(fx*.13,lift,side*.07)),sh.add(V(0,-.5,side)));U.quaternion.slerpQuaternions(a,U.quaternion.clone(),w);L.quaternion.slerpQuaternions(b,L.quaternion.clone(),w)}}
+function face(v,happy,shut,tm){const e=v.expressionManager;if(e){e.setValue('happy',happy);e.setValue('blink',Math.max(shut,(tm%4)<.12?1:0))}}
+/* camera: time, position, target */
+const K=[[0,[0,2.6,17],[0,1.5,0]],[6,[0,2,14],[0,1.3,0]],[12,[0,1.6,4.5],[0,1.2,0]],[16,[1.4,1.6,2.8],[0,1.25,0]],[19,[.5,1.65,1.8],[0,1.45,0]],[24,[-.4,1.6,1.9],[0,1.45,0]],[31,[0,1.5,9],[0,3.5,0]],[45,[0,1.7,10],[0,3.6,0]]];
+function camera(t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const[a,p,l]=K[i],[b,q,m]=K[i+1],s=sm(a,b,t);cam.position.fromArray(p).lerp(V(...q),s);cam.lookAt(V(...l).lerp(V(...m),s))}
+$('msg').style.display='none';const clock=new THREE.Clock();let t=0,shift=0;
+R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);t+=dt;
+ const r=sm(6,12.5,t),sp=sm(6,7,t)*(1-sm(11.4,12.5,t)),hug=sm(12,14,t),kiss=sm(17,20,t)*(1-.6*sm(25,28,t)),x=mix(9,.17,r),ph=(9-x)*2.4;
+ pose(adi,ph,sp,t,0);pose(anv,ph+.6,sp,t,1.7);
+ adi.g.position.x=-x+shift;anv.g.position.x=x;adi.g.rotation.y=Math.PI/2;anv.g.rotation.y=-Math.PI/2;
+ adi.B('head').rotation.x=.3*kiss;adi.B('spine').rotation.x+=.08*kiss;anv.B('head').rotation.x=.12*kiss;anv.B('spine').rotation.x+=.05*hug;
+ adi.g.updateMatrixWorld(true);anv.g.updateMatrixWorld(true);
+ const mouth=adi.B('head').localToWorld(V()).x+.1,brow=anv.B('head').getWorldPosition(V()).x-.09;
+ shift=THREE.MathUtils.clamp(shift+(brow-mouth)*kiss*.2,-.15,.15)*(kiss>0?1:0);
+ const reach=Math.max(hug,sm(10.6,12,t)*.6);embrace(adi,anv,1,0,reach);embrace(anv,adi,-1,.12,reach);
+ face(adi,.6,Math.max(hug*.7,kiss),t);face(anv,.8,Math.max(hug*.8,kiss),t+2);adi.update(dt);anv.update(dt);
+ const f=fall.geometry.attributes.position;for(let i=0;i<f.count;i++){let y=f.getY(i)-.35*dt;if(y<0)y=6;f.setXYZ(i,f.getX(i)+Math.sin(t+i)*.15*dt,y,f.getZ(i))}f.needsUpdate=true;
+ flies.position.set(Math.sin(t*.4)*.4,Math.sin(t*.9)*.2,0);flies.material.opacity=.65+.35*Math.sin(t*2);
+ fireworks(t);camera(t);$('fade').style.opacity=1-sm(0,3,t);$('h').style.opacity=sm(29,31,t);$('s').style.opacity=sm(36,39,t);R.render(S,cam)});
+</script></body></html>
